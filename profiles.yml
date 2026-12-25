@@ -1,4 +1,5 @@
-# No secrets here. The server name comes from the environment and `az login` supplies the identity.
+# No secrets here. The server name comes from the environment and `az login` supplies the identity. Inside a
+# Fabric notebook MERIDIAN_AUTH is set to notebookutils, which uses the person running the notebook.
 meridian:
   target: dev
   outputs:
@@ -7,7 +8,7 @@ meridian:
       host: "{{ env_var('MERIDIAN_SQL_ENDPOINT', 'not-set') }}"
       database: "{{ env_var('MERIDIAN_WAREHOUSE', 'wh_meridian_dbt') }}"
       schema: dev
-      authentication: CLI
+      authentication: "{{ env_var('MERIDIAN_AUTH', 'CLI') }}"
       threads: 4
     prod:
       <<: *fabric
