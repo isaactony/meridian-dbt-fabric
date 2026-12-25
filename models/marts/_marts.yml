@@ -7,36 +7,48 @@ models:
     columns:
       - name: date_key
         data_type: int
+        description: The date as a number, such as 20260103.
         data_tests:
           - unique
           - not_null
       - name: date
         data_type: date
+        description: The calendar day.
         quote: true
       - name: year
         data_type: int
+        description: Calendar year.
         quote: true
       - name: quarter
         data_type: varchar(2)
+        description: Q1 to Q4.
         quote: true
       - name: month_num
         data_type: int
+        description: Month as a number, for sorting.
       - name: month_name
         data_type: varchar(3)
+        description: Short month name.
       - name: year_month
         data_type: varchar(7)
+        description: Year and month together, such as 2026-01.
       - name: week_of_year
         data_type: int
+        description: Week number in the year.
       - name: day_name
         data_type: varchar(3)
+        description: Short day name.
       - name: is_weekend
         data_type: bit
+        description: 1 for Saturday and Sunday.
   - name: dim_store
     description: One row per store. Changes overwrite the old value.
     columns:
       - name: store_sk
+        description: Key of the store, a hash of store_id.
         data_tests: [unique, not_null]
       - name: store_id
+        description: The id the source system uses.
         data_tests: [unique]
   - name: dim_customer
     description: One row per version of each customer (SCD Type 2), plus one row for unknown customers.
@@ -53,24 +65,33 @@ models:
           - not_null
       - name: customer_id
         data_type: varchar(50)
+        description: The id the source system uses. UNKNOWN for the unknown customer.
         data_tests:
           - not_null
       - name: full_name
         data_type: varchar(200)
+        description: First and last name from the newest file.
       - name: email
         data_type: varchar(200)
+        description: From the newest file, on every version.
       - name: phone
         data_type: varchar(50)
+        description: From the newest file, on every version.
       - name: city
         data_type: varchar(100)
+        description: Tracked. A new city starts a new version.
       - name: region
         data_type: varchar(50)
+        description: Tracked. A new region starts a new version.
       - name: segment
         data_type: varchar(50)
+        description: Tracked. A new segment starts a new version.
       - name: signup_date
         data_type: date
+        description: The day the customer registered.
       - name: marketing_opt_in
         data_type: bit
+        description: 1 when the customer agreed to marketing, from the newest file.
       - name: valid_from
         data_type: date
         description: First day this version was true.
@@ -79,6 +100,7 @@ models:
         description: The day the next version starts, so it is not included. 9999-12-31 for the current one.
       - name: is_current
         data_type: bit
+        description: 1 for the version that is true now.
   - name: dim_product
     description: One row per version of each product (SCD Type 2).
     config: {contract: {enforced: true}}
@@ -94,24 +116,33 @@ models:
           - not_null
       - name: product_id
         data_type: varchar(50)
+        description: The id the source system uses.
         data_tests:
           - not_null
       - name: product_name
         data_type: varchar(200)
+        description: From the newest file, on every version.
       - name: category
         data_type: varchar(100)
+        description: Tracked. A new category starts a new version.
       - name: subcategory
         data_type: varchar(100)
+        description: Tracked. A new subcategory starts a new version.
       - name: brand
         data_type: varchar(100)
+        description: From the newest file, on every version.
       - name: unit_cost
         data_type: decimal(10,2)
+        description: Tracked. What one unit costs the company.
       - name: list_price
         data_type: decimal(10,2)
+        description: Tracked. The price before any discount.
       - name: price_band
         data_type: varchar(10)
+        description: The list price in four bands.
       - name: launch_date
         data_type: date
+        description: The day the product went on sale.
       - name: valid_from
         data_type: date
         description: First day this version was true.
@@ -120,6 +151,7 @@ models:
         description: The day the next version starts, so it is not included. 9999-12-31 for the current one.
       - name: is_current
         data_type: bit
+        description: 1 for the version that is true now.
   - name: fact_sales
     description: One row per order line, without cancelled orders.
     config: {contract: {enforced: true}}
@@ -128,46 +160,58 @@ models:
     columns:
       - name: order_id
         data_type: varchar(20)
+        description: The order the line belongs to.
         data_tests:
           - not_null
       - name: line_number
         data_type: int
+        description: Position of the line in the order.
         data_tests:
           - not_null
       - name: date_key
         data_type: int
+        description: The order date in dim_date.
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
       - name: order_date
         data_type: date
+        description: The day of the order.
       - name: customer_sk
         data_type: varchar(32)
+        description: The customer version that was true on the order date. UNKNOWN when the customer was never sent.
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('dim_customer'), field: customer_sk}}
       - name: product_sk
         data_type: varchar(32)
+        description: The product version that was true on the order date.
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('dim_product'), field: product_sk}}
       - name: store_sk
         data_type: varchar(32)
+        description: The store that took the order.
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('dim_store'), field: store_sk}}
       - name: channel
         data_type: varchar(20)
+        description: Store or Online.
       - name: payment_method
         data_type: varchar(50)
+        description: How the order was paid.
       - name: order_status
         data_type: varchar(20)
+        description: Completed or Returned. Cancelled orders are left out.
         data_tests:
           - accepted_values: {arguments: {values: [Completed, Returned]}}
       - name: quantity
         data_type: int
+        description: Units sold.
       - name: unit_price
         data_type: decimal(10,2)
+        description: Price of one unit on the order.
       - name: discount_pct
         data_type: decimal(4,2)
         description: 0.10 means ten percent.
@@ -176,6 +220,7 @@ models:
         description: Quantity times unit price.
       - name: discount_amount
         data_type: decimal(14,2)
+        description: Gross sales times the discount, rounded to cents.
       - name: net_sales
         data_type: decimal(14,2)
         description: Gross sales less the discount.
@@ -189,6 +234,7 @@ models:
         description: Net sales less cost.
       - name: is_returned
         data_type: bit
+        description: 1 when the order was returned.
       - name: loaded_from
         data_type: varchar(100)
         description: The folder the order line arrived in.
@@ -199,8 +245,10 @@ models:
     description: One row per return.
     columns:
       - name: return_id
+        description: The id of the return.
         data_tests: [unique, not_null]
       - name: product_sk
+        description: The product version that was true on the order date.
         data_tests:
           - relationships: {arguments: {to: ref('dim_product'), field: product_sk}}
   - name: fact_sales_target
@@ -209,6 +257,7 @@ models:
       - unique_combination: {arguments: {columns: [store_sk, month_start]}}
     columns:
       - name: store_sk
+        description: The store the target is for.
         data_tests: [not_null]
 
 unit_tests:
