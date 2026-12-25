@@ -1,0 +1,27 @@
+# No secrets here. The server name comes from the environment and `az login` supplies the identity.
+meridian:
+  target: dev
+  outputs:
+    dev: &fabric
+      type: fabric
+      host: "{{ env_var('MERIDIAN_SQL_ENDPOINT', 'not-set') }}"
+      database: "{{ env_var('MERIDIAN_WAREHOUSE', 'wh_meridian_dbt') }}"
+      schema: dev
+      authentication: CLI
+      threads: 4
+    prod:
+      <<: *fabric
+      schema: dbo
+    # a throwaway SQL Server container in GitHub Actions
+    ci:
+      type: sqlserver
+      backend: mssql-python
+      host: localhost
+      port: 1433
+      database: meridian
+      schema: dbo
+      user: sa
+      password: "{{ env_var('CI_SQL_PASSWORD', '') }}"
+      encrypt: true
+      trust_cert: true
+      threads: 4

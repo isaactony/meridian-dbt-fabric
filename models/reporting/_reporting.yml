@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: sales
+    description: One wide row per order line, with the customer and product as they were on the order date.
+  - name: sales_by_year
+    description: Orders, net sales and gross profit by year. The reconciliation test reads this.
+  - name: store_vs_target
+    description: Net sales against the monthly target of each store.
+  - name: returns_by_reason
+    description: Returns and refunds by category and reason.
+  - name: customer_history
+    description: Every version of every customer.

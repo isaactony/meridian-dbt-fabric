@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Customers with one spelling per region, lower-case emails and real dates. One row per customer per batch.
+    data_tests:
+      - unique_combination: {arguments: {columns: [customer_id, batch_date]}}
+    columns:
+      - name: customer_id
+        data_tests: [not_null]
+      - name: region
+        description: North, South, East, West or Central. Anything not recognised becomes Unknown.
+        data_tests:
+          - accepted_values: {arguments: {values: [North, South, East, West, Central]}, config: {severity: warn}}
+  - name: stg_products
+    description: Products with prices as decimals and blank categories filled in.
+    data_tests:
+      - unique_combination: {arguments: {columns: [product_id, batch_date]}}
+    columns:
+      - name: category
+        data_tests: [not_null]
+      - name: unit_cost
+        data_tests: [not_null]
+      - name: list_price
+        data_tests: [not_null]
+  - name: stg_stores
+    description: Stores with typed columns.
+    columns:
+      - name: store_id
+        data_tests: [not_null]
+  - name: stg_orders
+    description: Order headers with parsed dates. One row per order per batch.
+    data_tests:
+      - unique_combination: {arguments: {columns: [order_id, batch_date]}}
+    columns:
+      - name: order_date
+        data_tests: [not_null]
+      - name: order_status
+        data_tests:
+          - accepted_values: {arguments: {values: [Completed, Returned, Cancelled]}}
+      - name: channel
+        data_tests:
+          - accepted_values: {arguments: {values: [Store, Online]}}
+  - name: stg_order_lines
+    description: Order lines without duplicates and without lines that have no quantity.
+    data_tests:
+      - unique_combination: {arguments: {columns: [order_id, line_number]}}
+    columns:
+      - name: unit_price
+        data_tests: [not_null]
+  - name: stg_returns
+    description: Returns with typed columns.
+    columns:
+      - name: return_id
+        data_tests: [unique, not_null]
+  - name: stg_sales_targets
+    description: Monthly targets with the month as a date.
+
+unit_tests:
+  - name: dates_in_all_four_formats
+    description: The same day written four ways has to come out as one date, and an impossible day as null.
+    model: stg_stores
+    given:
+      - input: source('raw', 'stores')
+        rows:
+          - {store_id: A, open_date: '2024-03-05'}
+          - {store_id: B, open_date: '05/03/2024'}
+          - {store_id: C, open_date: '2024/03/05'}
+          - {store_id: D, open_date: ' 05-Mar-2024 '}
+          - {store_id: E, open_date: '31/02/2024'}
+    expect:
+      rows:
+        - {store_id: A, open_date: '2024-03-05'}
+        - {store_id: B, open_date: '2024-03-05'}
+        - {store_id: C, open_date: '2024-03-05'}
+        - {store_id: D, open_date: '2024-03-05'}
+        - {store_id: E, open_date: null}
+
+  - name: money_with_symbols_and_blank_category
+    description: Currency symbols and commas are stripped, and a blank category is filled from its subcategory.
+    model: stg_products
+    given:
+      - input: source('raw', 'products')
+        rows:
+          - {product_id: P1, category: Electronics, subcategory: Laptops, unit_cost: '£1,234.50', list_price: '$99'}
+          - {product_id: P2, category: ' ', subcategory: Laptops, unit_cost: ' 12.00 ', list_price: 'n/a'}
+    expect:
+      rows:
+        - {product_id: P1, category: Electronics, unit_cost: 1234.50, list_price: 99.00}
+        - {product_id: P2, category: Electronics, unit_cost: 12.00, list_price: null}
+
+  - name: duplicate_customer_keeps_the_one_with_an_email
+    model: stg_customers
+    given:
+      - input: source('raw', 'customers')
+        rows:
+          - {customer_id: C1, first_name: Ada, last_name: Moss, email: '', region: 'n.', signup_date: '2020-01-01', _batch_date: '1900-01-01'}
+          - {customer_id: 'C1 ', first_name: Ada, last_name: Moss, email: 'ADA@EXAMPLE.COM', region: NORTH, signup_date: '2021-01-01', _batch_date: '1900-01-01'}
+    expect:
+      rows:
+        - {customer_id: C1, email: ada@example.com, region: North}

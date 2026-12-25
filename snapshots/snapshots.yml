@@ -1,0 +1,20 @@
+snapshots:
+  - name: snap_customers
+    description: Every version of every customer. A new row opens when the city, region or segment changes.
+    relation: ref('int_customers_latest_batch')
+    config:
+      unique_key: customer_id
+      strategy: check
+      check_cols: [city, region, segment]
+      updated_at: batch_date
+      dbt_valid_to_current: "cast('9999-12-31' as date)"
+
+  - name: snap_products
+    description: Every version of every product. A new row opens when a price, the cost or the category changes.
+    relation: ref('int_products_latest_batch')
+    config:
+      unique_key: product_id
+      strategy: check
+      check_cols: [unit_cost, list_price, category, subcategory]
+      updated_at: batch_date
+      dbt_valid_to_current: "cast('9999-12-31' as date)"

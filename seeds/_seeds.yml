@@ -1,0 +1,9 @@
+version: 2
+
+seeds:
+  - name: expected_sales_by_year
+    description: >
+      The totals for the three years of history, worked out by a plain-Python script in
+      meridian-warehouse-tsql that shares no code with this project.
+    config:
+      column_types: {year: int, orders: int, net_sales: "decimal(14,2)", gross_profit: "decimal(14,2)"}
