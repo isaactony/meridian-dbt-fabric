@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: >
+      The CSV files exactly as they arrived, all text, loaded with COPY INTO by the load_batch macro.
+      Every row keeps the folder and the date of the batch it came from, so the whole star can be rebuilt.
+    tables:
+      - name: batches
+        description: One row per folder that has been loaded.
+        columns:
+          - name: folder
+            data_tests: [unique, not_null]
+      - name: customers
+        description: The customer export. Repeats some customers and spells regions several ways.
+      - name: products
+        description: The product list. Some prices carry a currency symbol and some categories are blank.
+      - name: stores
+        description: The shops and the online store.
+      - name: orders
+        description: Order headers. Four date formats are in use, and late status changes come back as the same order.
+      - name: order_lines
+        description: The lines of each order.
+      - name: returns
+        description: Returned items.
+      - name: sales_targets
+        description: The monthly target of each store.

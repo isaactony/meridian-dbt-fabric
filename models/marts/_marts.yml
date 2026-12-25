@@ -1,0 +1,293 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per day from 2023 to 2026.
+    config: {contract: {enforced: true}}
+    columns:
+      - name: date_key
+        data_type: int
+        description: The date as a number, such as 20260103.
+        data_tests:
+          - unique
+          - not_null
+      - name: date
+        data_type: date
+        description: The calendar day.
+        quote: true
+      - name: year
+        data_type: int
+        description: Calendar year.
+        quote: true
+      - name: quarter
+        data_type: varchar(2)
+        description: Q1 to Q4.
+        quote: true
+      - name: month_num
+        data_type: int
+        description: Month as a number, for sorting.
+      - name: month_name
+        data_type: varchar(3)
+        description: Short month name.
+      - name: year_month
+        data_type: varchar(7)
+        description: Year and month together, such as 2026-01.
+      - name: week_of_year
+        data_type: int
+        description: Week number in the year.
+      - name: day_name
+        data_type: varchar(3)
+        description: Short day name.
+      - name: is_weekend
+        data_type: bit
+        description: 1 for Saturday and Sunday.
+  - name: dim_store
+    description: One row per store. Changes overwrite the old value.
+    columns:
+      - name: store_sk
+        description: Key of the store, a hash of store_id.
+        data_tests: [unique, not_null]
+      - name: store_id
+        description: The id the source system uses.
+        data_tests: [unique]
+  - name: dim_customer
+    description: One row per version of each customer (SCD Type 2), plus one row for unknown customers.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - no_overlapping_versions: {arguments: {id_column: customer_id}}
+      - one_current_version: {arguments: {id_column: customer_id}}
+    columns:
+      - name: customer_sk
+        data_type: varchar(32)
+        description: Key of the version, taken from the snapshot.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_type: varchar(50)
+        description: The id the source system uses. UNKNOWN for the unknown customer.
+        data_tests:
+          - not_null
+      - name: full_name
+        data_type: varchar(200)
+        description: First and last name from the newest file.
+      - name: email
+        data_type: varchar(200)
+        description: From the newest file, on every version.
+      - name: phone
+        data_type: varchar(50)
+        description: From the newest file, on every version.
+      - name: city
+        data_type: varchar(100)
+        description: Tracked. A new city starts a new version.
+      - name: region
+        data_type: varchar(50)
+        description: Tracked. A new region starts a new version.
+      - name: segment
+        data_type: varchar(50)
+        description: Tracked. A new segment starts a new version.
+      - name: signup_date
+        data_type: date
+        description: The day the customer registered.
+      - name: marketing_opt_in
+        data_type: bit
+        description: 1 when the customer agreed to marketing, from the newest file.
+      - name: valid_from
+        data_type: date
+        description: First day this version was true.
+      - name: valid_to
+        data_type: date
+        description: The day the next version starts, so it is not included. 9999-12-31 for the current one.
+      - name: is_current
+        data_type: bit
+        description: 1 for the version that is true now.
+  - name: dim_product
+    description: One row per version of each product (SCD Type 2).
+    config: {contract: {enforced: true}}
+    data_tests:
+      - no_overlapping_versions: {arguments: {id_column: product_id}}
+      - one_current_version: {arguments: {id_column: product_id}}
+    columns:
+      - name: product_sk
+        data_type: varchar(32)
+        description: Key of the version, taken from the snapshot.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_id
+        data_type: varchar(50)
+        description: The id the source system uses.
+        data_tests:
+          - not_null
+      - name: product_name
+        data_type: varchar(200)
+        description: From the newest file, on every version.
+      - name: category
+        data_type: varchar(100)
+        description: Tracked. A new category starts a new version.
+      - name: subcategory
+        data_type: varchar(100)
+        description: Tracked. A new subcategory starts a new version.
+      - name: brand
+        data_type: varchar(100)
+        description: From the newest file, on every version.
+      - name: unit_cost
+        data_type: decimal(10,2)
+        description: Tracked. What one unit costs the company.
+      - name: list_price
+        data_type: decimal(10,2)
+        description: Tracked. The price before any discount.
+      - name: price_band
+        data_type: varchar(10)
+        description: The list price in four bands.
+      - name: launch_date
+        data_type: date
+        description: The day the product went on sale.
+      - name: valid_from
+        data_type: date
+        description: First day this version was true.
+      - name: valid_to
+        data_type: date
+        description: The day the next version starts, so it is not included. 9999-12-31 for the current one.
+      - name: is_current
+        data_type: bit
+        description: 1 for the version that is true now.
+  - name: fact_sales
+    description: One row per order line, without cancelled orders.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - unique_combination: {arguments: {columns: [order_id, line_number]}}
+    columns:
+      - name: order_id
+        data_type: varchar(20)
+        description: The order the line belongs to.
+        data_tests:
+          - not_null
+      - name: line_number
+        data_type: int
+        description: Position of the line in the order.
+        data_tests:
+          - not_null
+      - name: date_key
+        data_type: int
+        description: The order date in dim_date.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+      - name: order_date
+        data_type: date
+        description: The day of the order.
+      - name: customer_sk
+        data_type: varchar(32)
+        description: The customer version that was true on the order date. UNKNOWN when the customer was never sent.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_sk}}
+      - name: product_sk
+        data_type: varchar(32)
+        description: The product version that was true on the order date.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_product'), field: product_sk}}
+      - name: store_sk
+        data_type: varchar(32)
+        description: The store that took the order.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_store'), field: store_sk}}
+      - name: channel
+        data_type: varchar(20)
+        description: Store or Online.
+      - name: payment_method
+        data_type: varchar(50)
+        description: How the order was paid.
+      - name: order_status
+        data_type: varchar(20)
+        description: Completed or Returned. Cancelled orders are left out.
+        data_tests:
+          - accepted_values: {arguments: {values: [Completed, Returned]}}
+      - name: quantity
+        data_type: int
+        description: Units sold.
+      - name: unit_price
+        data_type: decimal(10,2)
+        description: Price of one unit on the order.
+      - name: discount_pct
+        data_type: decimal(4,2)
+        description: 0.10 means ten percent.
+      - name: gross_sales
+        data_type: decimal(14,2)
+        description: Quantity times unit price.
+      - name: discount_amount
+        data_type: decimal(14,2)
+        description: Gross sales times the discount, rounded to cents.
+      - name: net_sales
+        data_type: decimal(14,2)
+        description: Gross sales less the discount.
+        data_tests:
+          - not_null
+      - name: cost_amount
+        data_type: decimal(14,2)
+        description: Quantity times the unit cost on the order date.
+      - name: gross_profit
+        data_type: decimal(14,2)
+        description: Net sales less cost.
+      - name: is_returned
+        data_type: bit
+        description: 1 when the order was returned.
+      - name: loaded_from
+        data_type: varchar(100)
+        description: The folder the order line arrived in.
+      - name: updated_batch
+        data_type: date
+        description: The newest batch that touched the order. The incremental filter reads it.
+  - name: fact_returns
+    description: One row per return.
+    columns:
+      - name: return_id
+        description: The id of the return.
+        data_tests: [unique, not_null]
+      - name: product_sk
+        description: The product version that was true on the order date.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_product'), field: product_sk}}
+  - name: fact_sales_target
+    description: One row per store per month.
+    data_tests:
+      - unique_combination: {arguments: {columns: [store_sk, month_start]}}
+    columns:
+      - name: store_sk
+        description: The store the target is for.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: a_sale_uses_the_version_of_its_own_day
+    description: An order before the price change takes the old cost, and one on the day of the change takes the new cost.
+    model: fact_sales
+    overrides:
+      macros: {is_incremental: false}
+    given:
+      - input: ref('int_orders')
+        rows:
+          - {order_id: O1, order_date: '2026-01-01', customer_id: C1, store_id: S1, order_status: Completed, is_orphan: 0, batch_date: '2026-01-02'}
+          - {order_id: O2, order_date: '2026-01-02', customer_id: C9, store_id: S1, order_status: Returned, is_orphan: 1, batch_date: '2026-01-02'}
+          - {order_id: O3, order_date: '2026-01-02', customer_id: C1, store_id: S1, order_status: Cancelled, is_orphan: 0, batch_date: '2026-01-02'}
+      - input: ref('stg_order_lines')
+        rows:
+          - {order_id: O1, line_number: 1, product_id: P1, quantity: 3, unit_price: 9.99, discount_pct: 0.10}
+          - {order_id: O2, line_number: 1, product_id: P1, quantity: 1, unit_price: 9.99, discount_pct: 0}
+          - {order_id: O3, line_number: 1, product_id: P1, quantity: 1, unit_price: 9.99, discount_pct: 0}
+      - input: ref('dim_customer')
+        rows:
+          - {customer_sk: c1, customer_id: C1, valid_from: '1900-01-01', valid_to: '9999-12-31'}
+      - input: ref('dim_product')
+        rows:
+          - {product_sk: old, product_id: P1, unit_cost: 4.00, valid_from: '1900-01-01', valid_to: '2026-01-02'}
+          - {product_sk: new, product_id: P1, unit_cost: 5.00, valid_from: '2026-01-02', valid_to: '9999-12-31'}
+      - input: ref('dim_store')
+        rows:
+          - {store_sk: s1, store_id: S1}
+    expect:
+      rows:
+        - {order_id: O1, customer_sk: c1, product_sk: old, gross_sales: 29.97, discount_amount: 3.00, net_sales: 26.97, gross_profit: 14.97, is_returned: 0}
+        - {order_id: O2, customer_sk: UNKNOWN, product_sk: new, gross_sales: 9.99, discount_amount: 0.00, net_sales: 9.99, gross_profit: 4.99, is_returned: 1}

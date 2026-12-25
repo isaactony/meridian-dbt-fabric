@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: int_orders
+    description: The latest version of every order, with a flag for orders whose customer is unknown.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: is_orphan
+        description: 1 when the customer was in no file up to this batch.
+        data_tests:
+          - max_percent_true:
+              name: orphan_orders_below_limit
+              arguments: {max_pct: "{{ var('max_orphan_pct') }}", batch_column: batch_date}
+  - name: int_customers_current
+    description: The newest row for every customer.
+  - name: int_products_current
+    description: The newest row for every product.
+  - name: int_customers_latest_batch
+    description: Input of snap_customers. Only the customers in the newest batch.
+  - name: int_products_latest_batch
+    description: Input of snap_products. Only the products in the newest batch.
+
+unit_tests:
+  - name: orphan_only_when_the_customer_was_never_seen
+    description: A customer who turns up in a later file does not rescue an order that came before.
+    model: int_orders
+    given:
+      - input: ref('stg_customers')
+        rows:
+          - {customer_id: C1, batch_date: '1900-01-01'}
+          - {customer_id: C2, batch_date: '2026-01-02'}
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: O1, customer_id: C1, order_status: Completed, batch_date: '1900-01-01'}
+          - {order_id: O1, customer_id: C1, order_status: Returned, batch_date: '2026-01-01'}
+          - {order_id: O2, customer_id: C2, order_status: Completed, batch_date: '2026-01-01'}
+          - {order_id: O3, customer_id: C2, order_status: Completed, batch_date: '2026-01-02'}
+    expect:
+      rows:
+        - {order_id: O1, order_status: Returned, is_orphan: 0}
+        - {order_id: O2, order_status: Completed, is_orphan: 1}
+        - {order_id: O3, order_status: Completed, is_orphan: 0}

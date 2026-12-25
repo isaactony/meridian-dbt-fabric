@@ -1,0 +1,42 @@
+name: meridian
+version: "1.0.0"
+config-version: 2
+require-dbt-version: [">=1.10.6", "<2.0.0"]
+profile: meridian
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # the build stops when more than this share of orders has a customer nobody has heard of
+  max_orphan_pct: 5
+  # OneLake folder that holds raw/ and incoming/, for example
+  # https://onelake.dfs.fabric.microsoft.com/<workspace id>/<lakehouse id>/Files
+  landing_root: "{{ env_var('MERIDIAN_LANDING_ROOT', '') }}"
+
+models:
+  meridian:
+    staging:
+      +schema: stg
+      +materialized: view
+    intermediate:
+      +schema: stg
+      +materialized: view
+    marts:
+      +schema: dw
+      +materialized: table
+    reporting:
+      +schema: rpt
+      +materialized: view
+
+snapshots:
+  meridian:
+    +schema: snap
+
+seeds:
+  meridian:
+    +schema: ref
